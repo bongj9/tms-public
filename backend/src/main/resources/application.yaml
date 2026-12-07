@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: InventorySystemV2
+  datasource:
+    url: ${DB_URL:jdbc:mariadb://localhost:3307/inventory_db}
+    username: ${DB_USER:inventory}
+    # 기본값을 두지 않는다. 여기 적은 값은 저장소에 공개된 비밀번호가 된다.
+    # 로컬에서 띄울 때는 .env 의 DB_PASSWORD 를 환경변수로 넘긴다.
+    # 안 넘기면 기동 때 DB 가 "Access denied" 로 거부한다 (변수가 빠졌다는 안내는 따로 안 나온다).
+    password: ${DB_PASSWORD}
+    driver-class-name: org.mariadb.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MariaDBDialect
+        format_sql: true
+        # LAZY 연관/컬렉션을 1건씩 로드(N+1)하지 않고 IN 절로 최대 100건씩 묶어 로드.
+        # @BatchSize 어노테이션 없이 전역으로 N+1 을 N/100 수준까지 완화한다.
+        default_batch_fetch_size: 100
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 기존 DB(이미 V001~V017 수동 적용됨)에서 처음 Flyway 가 부팅될 때
+    # flyway_schema_history 가 없어도 실패하지 않도록 baseline 행을 자동 삽입.
+    baseline-on-migrate: true
+    validate-on-migrate: true
+    # default(dev) 프로파일은 빈 DB 부터 V001 차례로 실행 → baseline=0.
+    # 운영(prod) 프로파일은 application-prod.yaml 에서 baseline=17 로 override.
+    baseline-version: ${FLYWAY_BASELINE_VERSION:0}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+tms:
+  qc-ingest:
+    # 납품 서버 스크립트 전용 QC 문서 수집 토큰. POST /api/products/{code}/qc-document 의
+    # X-QC-Token 헤더와 상수시간 비교한다. 운영은 docker-compose 의 backend environment 로
+    # QC_INGEST_TOKEN 을 주입한다. 미설정(빈 값)이면 해당 엔드포인트는 무조건 거부된다.
+    token: ${QC_INGEST_TOKEN:}
+
+app:
+  upload:
+    as-attachments-path: ${AS_ATTACHMENT_PATH:uploads/as-attachments}
+  ocr:
+    # Mac Homebrew: /opt/homebrew/share/tessdata
+    # Linux(Ubuntu): /usr/share/tesseract-ocr/4.00/tessdata
+    tessdata-path: ${TESSDATA_PATH:/opt/homebrew/share/tessdata}
+    # Linux(Ubuntu) 배포 시: /usr/share/tesseract-ocr/4.00/tessdata
+  ollama:
+    base-url: ${OLLAMA_URL:http://localhost:11434}
+    model: ${OLLAMA_MODEL:qwen3.5}
+  jwt:
+    # 기본값을 두지 않는다. 공개된 키로는 누구나 로그인 토큰을 만들 수 있다.
+    # 로컬에서도 .env 의 JWT_SECRET 를 환경변수로 넘긴다.
+    secret: ${JWT_SECRET}
+    expiration-hours: ${JWT_EXPIRATION_HOURS:12}
+  anthropic:
+    api-key: ${ANTHROPIC_API_KEY:}
+  timetree:
+    # TimeTree 비공식 web API 연동(읽기 전용 일정 조회). 운영에서는 환경변수 주입.
+    email: ${TIMETREE_EMAIL:}
+    password: ${TIMETREE_PASSWORD:}
+    cal-id: ${TIMETREE_CAL_ID:}
+  # 최초 관리자 계정 — 빈 DB 로 처음 기동할 때 딱 한 번만 만든다.
+  # 사용자가 1명이라도 있으면 아무 일도 하지 않으므로 운영 DB 를 덮어쓸 일은 없다.
+  #
+  # 비밀번호는 여기에 적지 않는다. 기본값이 있으면 그 값이 곧 저장소에 공개된 관리자
+  # 비밀번호가 되기 때문이다. 값은 커밋되지 않는 .env 의 BOOTSTRAP_ADMIN_PASSWORD 로만 넣는다.
+  # 값이 없으면 계정을 만들지 않고 경고 로그를 남긴다.
+  bootstrap-admin:
+    enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
+    login-id: ${BOOTSTRAP_ADMIN_LOGIN_ID:admin}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    user-name: ${BOOTSTRAP_ADMIN_NAME:시스템관리자}
+    job-title: ${BOOTSTRAP_ADMIN_JOB_TITLE:관리자}
+    initial-code: ${BOOTSTRAP_ADMIN_INITIAL_CODE:ADMIN}

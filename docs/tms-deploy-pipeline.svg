@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1030" viewBox="0 -40 1640 1030" role="img" aria-label="개발, GitHub, 운영 서버를 거쳐 배포하고 사내 OKD 의 Uptime Kuma 가 감시하는 TMS 배포 흐름도">
+<style>
+/* 화이트보드 한 장: 점선 레인 3개(개발 → GitHub → 운영 서버), 사람이 하는 단계만 색으로 */
+svg {
+  --bg: #f4f6f8; --paper: #ffffff; --ink: #1c2127; --muted: #5b6470; --grid: #d3d9df;
+  --human: #2457c5; --human-soft: #e7eefc;
+  --bad: #c2412d; --bad-soft: #fbebe7;
+  --good: #217a4b; --good-soft: #e4f3ea;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+.lane { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 8 6; }
+.lane.in { stroke-width: 1.2; stroke-dasharray: 5 5; }
+.ln { font: 700 14px var(--sans); fill: var(--ink); }
+.ln.in { font-weight: 600; font-size: 12.5px; }
+.box rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1.7; }
+.box.h rect { fill: var(--human-soft); stroke: var(--human); }
+.box.b rect { fill: var(--bad-soft); stroke: var(--bad); }
+.box.g rect { fill: var(--good-soft); stroke: var(--good); }
+.gate rect { fill: var(--paper); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.t { font: 600 13.5px var(--sans); fill: var(--ink); text-anchor: middle; }
+.s { font: 400 11.5px var(--sans); fill: var(--muted); text-anchor: middle; }
+.m { font-family: var(--mono); font-size: 11px; }
+.t.m { font-size: 12.5px; font-weight: 500; }
+.left { text-anchor: start; }
+.e { fill: none; stroke: var(--ink); stroke-width: 1.6; marker-end: url(#a); }
+.e.f { stroke: var(--bad); marker-end: url(#af); }
+.e.ok { stroke: var(--good); marker-end: url(#ag); }
+.e.dot { stroke: var(--muted); stroke-dasharray: 2 4; marker-end: none; }
+.el { font: 500 11.5px var(--sans); fill: var(--muted); }
+.el.f { fill: var(--bad); }
+.el.ok { fill: var(--good); }
+.mk { fill: var(--ink); }
+.mk.f { fill: var(--bad); }
+.mk.ok { fill: var(--good); }
+@media (prefers-color-scheme: dark) { svg {
+  --bg: #121519; --paper: #1a1e24; --ink: #e4e8ee; --muted: #9aa4b1; --grid: #2a3038;
+  --human: #86a9ff; --human-soft: #1e2944; --bad: #ff8a73; --bad-soft: #3a201b;
+  --good: #6fd39b; --good-soft: #17322a; color-scheme: dark } }
+</style>
+<rect x="0.0" y="-40.0" width="1640.0" height="1030.0" style="fill:var(--paper)"/>
+
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk f" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk ok" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <!-- 레인 -->
+    <text class="ln" x="20" y="-12">개발 (로컬 · Claude Code)</text>
+    <rect class="lane" x="20" y="0" width="500" height="760" rx="4"/>
+    <text class="ln" x="545" y="-12">GitHub</text>
+    <rect class="lane" x="545" y="0" width="230" height="760" rx="4"/>
+    <text class="ln" x="800" y="-12">운영 서버 · 192.0.2.10</text>
+    <rect class="lane" x="800" y="0" width="820" height="760" rx="4"/>
+    <rect class="lane in" x="825" y="40" width="770" height="702" rx="4"/>
+    <text class="ln in" x="840" y="30">deploy.yml · self-hosted runner (main 에 push 되면 실행)</text>
+
+    <!-- 개발 레인 -->
+    <g class="box"><rect x="60" y="60" width="240" height="50" rx="3"/><text class="t" x="180" y="90">기능 요청</text></g>
+    <g class="box"><rect x="60" y="150" width="240" height="66" rx="3"/>
+      <text class="t m" x="180" y="177">tis-erp-orchestrator</text>
+      <text class="s" x="180" y="199">백엔드 · 프론트 · 인프라 에이전트가 구현</text></g>
+    <g class="box"><rect x="60" y="262" width="240" height="104" rx="3"/>
+      <text class="t" x="180" y="287">qa-verifier 검증</text>
+      <text class="s" x="180" y="310">DTO ↔ types/inventory.ts 대조</text>
+      <text class="s m" x="180" y="330">gradlew test · tsc --noEmit</text>
+      <text class="s" x="180" y="350">큰 변경은 docker compose build</text></g>
+    <g class="box"><rect x="60" y="412" width="240" height="60" rx="3"/>
+      <text class="t" x="180" y="437">ponytail (ultra) 리뷰</text>
+      <text class="s" x="180" y="458">과설계 · 안 쓰는 코드 삭제</text></g>
+    <g class="box h"><rect x="60" y="518" width="240" height="60" rx="3"/>
+      <text class="t" x="180" y="543">사용자에게 보고 · 승인</text>
+      <text class="s" x="180" y="564">무엇을 어떻게 바꿨는지 숫자로</text></g>
+    <g class="box"><rect x="60" y="632" width="240" height="66" rx="3"/>
+      <text class="t" x="180" y="660">커밋 → 푸시 → PR</text>
+      <text class="s" x="180" y="681">머지는 하지 않는다</text></g>
+    <g class="box b"><rect x="350" y="290" width="150" height="50" rx="3"/><text class="t" x="425" y="320">수정 · 재작업</text></g>
+
+    <path class="e" d="M180,110 V148"/>
+    <path class="e" d="M180,216 V260"/>
+    <path class="e" d="M180,366 V410"/><text class="el" x="190" y="393">통과</text>
+    <path class="e" d="M180,472 V516"/>
+    <path class="e" d="M180,578 V630"/><text class="el" x="190" y="608">승인</text>
+    <path class="e f" d="M300,314 H348"/><text class="el f" x="324" y="306" text-anchor="middle">실패</text>
+    <path class="e f" d="M300,548 C390,548 425,460 425,342"/><text class="el f" x="436" y="470">반려</text>
+    <path class="e f" d="M425,290 C425,215 380,183 302,183"/><text class="el f" x="430" y="232">다시 구현</text>
+
+    <!-- GitHub 레인 -->
+    <g class="box"><rect x="570" y="632" width="180" height="66" rx="3"/>
+      <text class="t" x="660" y="660">Pull Request</text>
+      <text class="s" x="660" y="681">배경 · 구현 · 검증 결과</text></g>
+    <g class="box h"><rect x="570" y="372" width="180" height="66" rx="3"/>
+      <text class="t" x="660" y="400">사용자 리뷰</text>
+      <text class="s" x="660" y="421">직접 머지</text></g>
+    <g class="box"><rect x="570" y="100" width="180" height="66" rx="3"/>
+      <text class="t" x="660" y="128">main 브랜치 push</text>
+      <text class="s" x="660" y="149">머지 = 곧바로 운영 배포</text></g>
+
+    <path class="e" d="M300,665 H568"/>
+    <path class="e" d="M660,632 V440"/>
+    <path class="e" d="M660,372 V168"/><text class="el" x="670" y="275">머지</text>
+    <path class="e" d="M750,133 H858"/>
+    <!-- 운영 서버 레인 -->
+    <g class="box"><rect x="860" y="100" width="220" height="66" rx="3"/>
+      <text class="t" x="970" y="128">최신 코드 강제 동기화</text>
+      <text class="s m" x="970" y="149">git fetch + reset --hard</text></g>
+    <g class="box"><rect x="860" y="206" width="220" height="48" rx="3"/><text class="t" x="970" y="235">SSL 인증서 있음?</text></g>
+    <g class="box"><rect x="850" y="300" width="105" height="44" rx="3"/><text class="t" x="902.5" y="327">기존 유지</text></g>
+    <g class="box"><rect x="985" y="300" width="105" height="44" rx="3"/><text class="t" x="1037.5" y="327">자체서명 생성</text></g>
+    <g class="box"><rect x="860" y="392" width="220" height="60" rx="3"/>
+      <text class="t" x="970" y="418">베이스 이미지 pull</text>
+      <text class="s" x="970" y="439">실패 시 3회 재시도 · 15초 간격</text></g>
+    <g class="box"><rect x="860" y="498" width="220" height="66" rx="3"/>
+      <text class="t m" x="970" y="525">docker compose up --build</text>
+      <text class="s" x="970" y="546">실패 시 3회 재시도 · 20초 간격</text></g>
+    <g class="gate"><rect x="845" y="610" width="260" height="115" rx="3"/>
+      <text class="t left" x="860" y="633">이미지 빌드 안의 테스트 게이트</text>
+      <text class="s m left" x="860" y="656">backend  gradlew test bootJar</text>
+      <text class="s m left" x="860" y="676">frontend tsc --noEmit + vite build</text>
+      <text class="s left" x="860" y="704">하나라도 깨지면 이미지가 안 만들어짐</text></g>
+
+    <g class="box"><rect x="1150" y="498" width="220" height="66" rx="3"/>
+      <text class="t" x="1260" y="525">컨테이너 재시작</text>
+      <text class="s" x="1260" y="546">부팅 때 Flyway 마이그레이션 적용</text></g>
+    <g class="box"><rect x="1150" y="300" width="220" height="70" rx="3"/>
+      <text class="t" x="1260" y="328">backend healthy?</text>
+      <text class="s" x="1260" y="351">3초 간격 × 40회 · 최대 120초</text></g>
+    <g class="box g"><rect x="1420" y="100" width="160" height="66" rx="3"/>
+      <text class="t" x="1500" y="128">배포 완료</text>
+      <text class="s" x="1500" y="149">운영 화면에 반영</text></g>
+    <g class="box b"><rect x="1420" y="498" width="160" height="92" rx="3"/>
+      <text class="t" x="1500" y="524">배포 실패 처리</text>
+      <text class="s" x="1500" y="546">컨테이너 로그 출력</text>
+      <text class="s" x="1500" y="566">backend · db · frontend</text></g>
+
+    <path class="e" d="M970,166 V204"/>
+    <path class="e" d="M930,254 L905,298"/><text class="el" x="908" y="282" text-anchor="end">있음</text>
+    <path class="e" d="M1010,254 L1035,298"/><text class="el" x="1032" y="282">없음</text>
+    <path class="e" d="M902,344 L944,390"/>
+    <path class="e" d="M1037,344 L996,390"/>
+    <path class="e" d="M970,452 V496"/>
+    <path class="e dot" d="M970,564 V610"/>
+    <path class="e" d="M1080,520 H1148"/><text class="el" x="1114" y="512" text-anchor="middle">성공</text>
+    <path class="e" d="M1260,498 V372"/>
+    <path class="e ok" d="M1260,300 V133 H1418"/><text class="el ok" x="1270" y="222">healthy</text>
+    <path class="e f" d="M1370,335 C1460,335 1500,400 1500,496"/><text class="el f" x="1508" y="430">120초 초과</text>
+    <path class="e f" d="M1080,550 C1125,550 1125,700 1270,700 S1500,680 1500,592"/><text class="el f" x="1300" y="722" text-anchor="middle">빌드 · 테스트 실패</text>
+
+    <!-- 운영 서버 밖 감시 -->
+    <text class="ln" x="800" y="788">사내 OKD (OpenShift) · Uptime Kuma — 운영 서버와 다른 서버에서 감시</text>
+    <rect class="lane" x="800" y="800" width="820" height="170" rx="4"/>
+    <g class="box"><rect x="1380" y="835" width="210" height="70" rx="3"/>
+      <text class="t" x="1485" y="862">60초마다 상태 확인</text>
+      <text class="s" x="1485" y="884">backend · frontend · TMS 주소</text></g>
+    <g class="box"><rect x="1130" y="845" width="180" height="50" rx="3"/><text class="t" x="1220" y="875">응답 정상?</text></g>
+    <g class="box b"><rect x="850" y="830" width="220" height="80" rx="3"/>
+      <text class="t" x="960" y="855">담당자에게 메일 알림</text>
+      <text class="s" x="960" y="876">장애 때 · 복구됐을 때</text>
+      <text class="s" x="960" y="895">인증서 만료 21 · 14 · 7일 전</text></g>
+    <text class="s left" x="850" y="945">운영 서버가 통째로 꺼져도 감시자는 살아 있어 알림이 나간다</text>
+
+    <path class="e dot" d="M1580,150 H1608 V870 H1592"/><text class="el" x="1600" y="790" text-anchor="end">배포 뒤 계속 감시</text>
+    <path class="e" d="M1380,870 H1312"/>
+    <path class="e f" d="M1130,870 H1072"/><text class="el f" x="1101" y="862" text-anchor="middle">장애</text>
+    <path class="e ok" d="M1220,895 C1220,950 1485,950 1485,907"/><text class="el ok" x="1352" y="958" text-anchor="middle">정상 · 응답 시간과 업타임 기록</text>
+  </svg>

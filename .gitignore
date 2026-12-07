@@ -1,0 +1,94 @@
+HELP.md
+.gradle
+build/
+dist/
+node_modules/
+coverage/
+.vite/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### OS ###
+.DS_Store
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Env ###
+.env
+.env.*
+!.env.example
+
+### Local Tooling ###
+backend/.gradle-home/
+.local/
+
+### Scripts (contains credentials, managed separately) ###
+scripts/
+
+### SSL 인증서 (자체 서명, 호스트에서만 보관) ###
+ssl/
+
+### Mobile app (React Native, managed separately) ###
+frontend/
+
+##docs
+backend/docs/product_query_feature_design.md
+backend/docs/product_query_feature_design_v1_to_v2_patch.md
+
+### OMC / Claude 툴링 상태 (커밋 대상 아님) ###
+.omc/
+**/.omc/
+.claude/settings.local.json
+
+# 운영→로컬 DB 동기화 설정(비밀번호 포함) — 커밋 금지
+ops/db-sync/sync.env
+
+### 에이전트 중간 산출물 / 런타임 데이터 (커밋 대상 아님) ###
+_workspace/
+.claude/worktrees/
+backup/
+exports/
+uploads/
+
+# 로컬 실행용 DB 자격증명 (커밋 금지)
+/config/application.properties
+
+# 로컬 개발 전용 Spring 프로필(시크릿 포함) — 커밋 금지
+backend/src/main/resources/application-local.yaml
+
+# 개인용 에이전트 규칙(주간보고 정리 등). 이 프로젝트 산출물이 아님.
+.agents/
+
+### Blue-green ###
+# 지금 요청을 받는 색. 배포 스크립트가 서버에서 쓴다
+ops/bluegreen/

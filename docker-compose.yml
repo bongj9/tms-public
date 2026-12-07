@@ -1,0 +1,196 @@
+# 블루그린 배포: 백엔드를 blue·green 두 벌로 정의하고, 평소엔 한 벌만 띄운다.
+# 배포 때 쉬던 색을 새 버전으로 띄워 준비되면 nginx(frontend)가 그쪽으로 넘기고 옛 색을 끈다.
+# 순서는 ops/deploy-bluegreen.sh 가 맡는다. 'docker compose up -d'(전체)는 두 색을 다 띄우므로 쓰지 않는다.
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  image: inventory-backend:latest # 두 색이 같은 이미지를 쓴다 (빌드 한 번)
+  # unless-stopped: 배포 스크립트가 내린 옛 색은 서버를 재부팅해도 다시 뜨지 않는다
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  environment:
+    SPRING_PROFILES_ACTIVE: prod
+    # OS 레벨 시간대(로그/툴) 한국시간 고정. JVM 은 아래 JAVA_OPTS 의 -Duser.timezone 으로 별도 고정.
+    TZ: Asia/Seoul
+    DB_URL: jdbc:mariadb://db:3306/inventory_db
+    DB_USER: ${DB_USER}
+    DB_PASSWORD: ${DB_PASSWORD}
+    JWT_SECRET: ${JWT_SECRET}
+    JWT_EXPIRATION_HOURS: ${JWT_EXPIRATION_HOURS}
+    # 납품 서버 스크립트 전용 QC 문서 수집 토큰(POST /api/products/{code}/qc-document 의 X-QC-Token).
+    # 미설정이면 해당 엔드포인트는 무조건 거부된다. 실제 값은 .env 로만 주입(커밋 금지).
+    QC_INGEST_TOKEN: ${QC_INGEST_TOKEN:-}
+    # TimeTree 연동(오늘 내 일정 → AS접수 prefill). 비공식 역공학 API라 계정 로그인 사용.
+    # 미설정이면 /api/timetree/my-today 는 연동 실패를 던진다. 실제 값은 .env 로만 주입(커밋 금지).
+    TIMETREE_EMAIL: ${TIMETREE_EMAIL:-}
+    TIMETREE_PASSWORD: ${TIMETREE_PASSWORD:-}
+    TIMETREE_CAL_ID: ${TIMETREE_CAL_ID:-}
+    # 스웨거(API 명세). 운영은 기본으로 끈다 (application-prod.yaml). 켜려면 .env 에 SWAGGER_ENABLED=true
+    SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    BOOTSTRAP_ADMIN_ENABLED: ${BOOTSTRAP_ADMIN_ENABLED}
+    BOOTSTRAP_ADMIN_LOGIN_ID: ${BOOTSTRAP_ADMIN_LOGIN_ID}
+    BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
+    BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME}
+    BOOTSTRAP_ADMIN_JOB_TITLE: ${BOOTSTRAP_ADMIN_JOB_TITLE}
+    BOOTSTRAP_ADMIN_INITIAL_CODE: ${BOOTSTRAP_ADMIN_INITIAL_CODE}
+    # JVM 메모리/GC — 컨테이너 mem_limit 보다 충분히 작게
+    JAVA_OPTS: >-
+      -Xms1g
+      -Xmx3g
+      -XX:+UseG1GC
+      -XX:MaxGCPauseMillis=200
+      -XX:+HeapDumpOnOutOfMemoryError
+      -XX:HeapDumpPath=/tmp
+      -Dfile.encoding=UTF-8
+      -Duser.timezone=Asia/Seoul
+  # 호스트 포트를 열지 않는다. 바깥(240:8080 포함)은 모두 frontend(nginx)를 거쳐 지금 색으로 간다
+  volumes:
+    # A/S 첨부 사진은 컨테이너 재생성 시 사라지지 않도록 호스트 디렉토리에 보존한다. 두 색이 같은 폴더를 쓴다.
+    - ./as-images:/opt/TIS/as-images
+    # 납품 PDF·이슈 첨부(앱 기본 경로 uploads/ = /app/uploads). 예전엔 마운트가 없어 배포로 컨테이너를
+    # 새로 만들 때마다 지워졌다. 두 색이 같은 폴더를 봐야 전환 뒤에도 파일이 보인다.
+    - ./uploads:/app/uploads
+  deploy:
+    resources:
+      limits:
+        memory: 4g # 배포하는 몇 분 동안은 두 색이 함께 돌아 최대 8g
+      reservations:
+        memory: 1g
+  # 끌 때 처리 중인 요청을 마칠 시간. Spring Boot 4 는 기본이 우아한 종료이고 단계당 30초를 기다린다.
+  # docker 기본(10초)이면 그 전에 강제 종료되므로 넉넉히 준다
+  stop_grace_period: 40s
+  healthcheck:
+    test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 60s
+
+services:
+  db:
+    image: mariadb:11
+    container_name: inventory-db
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: inventory_db
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      # 컨테이너/세션 시간대를 한국시간으로 고정(CURRENT_TIMESTAMP 등 DB 기본값 일관성).
+      TZ: Asia/Seoul
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      # 서버 안(127.0.0.1)에서만 연다. 사내망 전체에 DB 포트를 열어 둘 이유가 없다.
+      # 백엔드는 docker 내부망(db:3306)으로 붙고, 운영→로컬 동기화는 SSH + docker exec 를 쓴다.
+      # 내 PC 에서 운영 DB 를 직접 봐야 하면: ssh -L 3307:127.0.0.1:3307 <서버>
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend-blue:
+    <<: *backend
+    container_name: inventory-backend-blue
+
+  backend-green:
+    <<: *backend
+    container_name: inventory-backend-green
+
+  # nginx 는 배포 때 다시 만들지 않는다. 설정(./nginx)과 화면 파일(ops/bluegreen/web)은 폴더째 마운트하고,
+  # 배포 스크립트가 폴더 내용을 바꾼 뒤 reload 한다. (파일 하나만 마운트하면 git 이 파일을 새로 만들 때
+  # 컨테이너가 옛 파일을 계속 본다.) 화면 빌드는 frontend-web/Dockerfile 이 하고 스크립트가 결과만 꺼낸다.
+  frontend:
+    # 버전을 고정한다. 'nginx:alpine' 이면 다른 작업이 새 이미지를 받는 순간 다음 배포가 nginx 를 다시 만든다(몇 초 끊김).
+    # upstream 의 'resolve' 는 1.27.3 이상 필요
+    image: nginx:1.31-alpine
+    container_name: inventory-frontend
+    restart: always
+    # 백엔드를 depends_on 으로 묶지 않는다. 어느 색이 떠 있는지는 배포 스크립트가 정하고
+    # ops/bluegreen/upstream.conf 에 적는다 (nginx 가 그 파일의 색으로 요청을 보낸다)
+    ports:
+      # 240(TMS 전용 IP)에만 바인딩 — 241:443 은 erp-app 이 사용.
+      - "192.0.2.10:80:80"
+      - "192.0.2.10:443:443"
+      # 예전엔 백엔드가 직접 열던 8080. 이제 nginx 가 받아 지금 색으로 넘긴다 (외부 감시·스웨거 직통 주소 유지)
+      - "192.0.2.10:8080:8080"
+    extra_hosts:
+      # nginx 의 /tai/ 프록시가 호스트(별도 compose 스택)에서 도는 TAI:8090 에 닿게 한다.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # 자체 서명 SSL 인증서는 호스트 ./ssl 에서 마운트 (배포 워크플로가 자동 생성).
+      # 키 파일은 호스트에서만 보관 — 이미지/git 에 포함되지 않음 (.gitignore).
+      - ./ssl:/etc/nginx/ssl:ro
+      # 지금 요청을 받을 색 (배포 스크립트가 쓰고 git 에는 올리지 않는다)
+      - ./ops/bluegreen:/etc/nginx/bluegreen:ro
+      - ./nginx:/etc/nginx/conf.d:ro
+      - ./ops/bluegreen/web:/usr/share/nginx/html:ro
+
+  # Prometheus — 백엔드의 /actuator/prometheus를 주기적으로 긁어 시계열 저장
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: inventory-prometheus
+    restart: always
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=30d'
+    ports:
+      # 서버 안에서만 연다 (로그인 없이 수치가 다 보인다). Grafana 는 docker 내부망으로 붙는다.
+      - "127.0.0.1:9090:9090"
+
+  # Grafana — Prometheus 데이터를 대시보드/알람으로 시각화
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: inventory-grafana
+    restart: always
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    ports:
+      # 서버 안에서만 연다. 내 PC 에서 볼 때: ssh -L 3000:127.0.0.1:3000 <서버> 후 http://localhost:3000
+      # 사내망에 다시 열려면 관리자 비밀번호부터 바꾼 뒤 "192.0.2.10:3000:3000" 으로 고친다.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+  # Telegraf — Docker Engine API(소켓)로 컨테이너별 CPU/메모리/네트워크 메트릭 수집.
+  # cAdvisor 가 Docker 29 + RHEL 9 의 새 스토리지 레이아웃과 호환되지 않아 대체 도입.
+  # docker.sock API 만 사용하므로 OS/스토리지 구조와 무관하게 동작한다.
+  telegraf:
+    image: telegraf:1.32
+    container_name: inventory-telegraf
+    restart: always
+    user: root
+    # 핵심: telegraf 이미지 entrypoint 가 프로세스를 telegraf 유저(uid 999)로 떨어뜨리는데
+    # docker.sock 은 root:docker(GID 980) 소유라 접근 불가. group_add 로 telegraf 를
+    # docker 그룹(980)에 넣어 socket 의 group rw 권한으로 접근하게 하는 것이 실제 해결책.
+    # (운영 호스트의 docker 그룹 GID = 980)
+    # privileged/security_opt 는 운영에서 검증된 조합 유지를 위해 함께 둔다.
+    privileged: true
+    security_opt:
+      - label:disable
+    group_add:
+      - "980"
+    volumes:
+      # docker.sock 은 rw 로 마운트해야 connect() 가능 (ro 면 일부 환경에서 거부).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./monitoring/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+    ports:
+      # 서버 안에서만 연다. Prometheus 는 docker 내부망(telegraf:9273)으로 긁는다.
+      - "127.0.0.1:9273:9273"
+
+volumes:
+  db-data:
+  prometheus-data:
+  grafana-data:

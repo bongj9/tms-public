@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:inventory_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+
+  # 테스트는 Flyway 를 끄고 Hibernate(create-drop)가 엔티티로 H2 스키마를 생성한다.
+  # 이유: V001~V016 은 운영조차 baseline=17 로 건너뛰는 옛날(리셋 이전) 스크립트라
+  # 빈 H2 에 처음부터 재생할 수 없고, MariaDB 전용 문법(ENUM 등)도 H2 가 못 읽는다.
+  flyway:
+    enabled: false
+
+  sql:
+    init:
+      mode: never
+
+# 테스트 전용 JWT 시크릿(기본값 없는 유일한 필수 속성). 운영과 무관한 더미값.
+app:
+  jwt:
+    secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtZG8tbm90LXVzZS1pbi1wcm9kLTEyMzQ1Ng==
+    expiration-hours: 12

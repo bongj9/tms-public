@@ -1,0 +1,104 @@
+# Uptime Kuma — 사내 OKD 배포용 매니페스트.
+#
+# 왜 여기 있나: 운영 서버(192.0.2.10) 안에서 돌리면 서버가 죽을 때 감시자도
+# 같이 죽어 알림이 나가지 않는다. 그래서 감시 대상 밖인 OKD 클러스터에 따로 띄운다.
+# 배경 설명은 README 13절.
+#
+# 적용:  kubectl apply -f monitoring/okd-uptime-kuma.yaml
+# 접속:  https://uptime-kuma.apps.example.internal/
+#
+# 네임스페이스는 uptimekuma 다. OKD 의 Route 호스트가
+# <route 이름>-<네임스페이스>.apps.<클러스터 도메인> 규칙이라, 실제 접속 주소
+# uptime-kuma-uptimekuma.apps... 가 곧 네임스페이스가 uptimekuma 라는 뜻이다.
+#
+# 파드는 특별 권한 없이 뜨도록 securityContext 를 OKD 기본 SCC(restricted-v2)
+# 규격에 맞춰 두었다. anyuid 같은 권한을 따로 줄 필요가 없다.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uptime-kuma-data
+  namespace: uptimekuma
+spec:
+  storageClassName: lvms-cp01store
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptime-kuma
+  namespace: uptimekuma
+  labels:
+    app: uptime-kuma
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: uptime-kuma
+  template:
+    metadata:
+      labels:
+        app: uptime-kuma
+    spec:
+      containers:
+        - name: uptime-kuma
+          image: docker.io/louislam/uptime-kuma:1
+          ports:
+            - containerPort: 3001
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: uptime-kuma-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptime-kuma
+  namespace: uptimekuma
+spec:
+  selector:
+    app: uptime-kuma
+  ports:
+    - port: 3001
+      targetPort: 3001
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: uptime-kuma
+  namespace: uptimekuma
+spec:
+  # 호스트를 명시해 둔다. 비워 두면 OKD 가 자동 생성하는데, 재생성 시 주소가
+  # 바뀌면 북마크와 인수인계 문서의 링크가 전부 깨진다.
+  host: uptime-kuma.apps.example.internal
+  to:
+    kind: Service
+    name: uptime-kuma
+  port:
+    targetPort: 3001
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

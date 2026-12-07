@@ -1,0 +1,38 @@
+# NPU 서버(리벨리온 ATOM) 전용. TMS 저장소와는 별개로 이 폴더만 NPU 서버에 복사한다.
+#   scp -r npu/ root@<NPU서버>:/opt/npu   →   cd /opt/npu
+# 채울 것: IMAGE 태그, devices 카드 수, mem_limit. README.md 순서대로.
+services:
+  llm:
+    image: ${RBLN_VLLM_IMAGE:-rebellions/vllm-rbln:latest}   # 포털에서 정확한 태그 확인 후 .env 또는 여기 고정
+    devices:
+      - /dev/rbln0:/dev/rbln0
+      # - /dev/rbln1:/dev/rbln1   # 카드 장수만큼 추가. compile.py 의 tensor_parallel_size 와 같아야 한다.
+    volumes:
+      - ./models:/models          # 컴파일 결과(수십 GB)가 여기 남는다. 이미지 바꿔도 보존.
+      - ./compile.py:/models/compile.py:ro
+      - hf-cache:/root/.cache/huggingface
+    shm_size: 8g
+    mem_limit: 48g                # 컴파일 시 가중치를 RAM 에 올린다. 8B=32g 이상, 32B=96g 이상.
+    ports:
+      - "8000:8000"
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}     # Qwen3 는 승인 불필요. 게이트 모델 쓸 때만.
+    # --enable-auto-tool-choice + hermes 파서: Spring AI 도구 호출(JSON) 이 되려면 필수.
+    # --reasoning-parser qwen3: 사고 모드가 켜져도 <think> 를 답에서 걷어낸다.
+    command: >
+      vllm serve /models/Qwen3-8B-rbln
+      --device rbln --host 0.0.0.0 --port 8000
+      --served-model-name qwen3-8b
+      --max-model-len 16384
+      --enable-auto-tool-choice --tool-call-parser hermes
+      --reasoning-parser qwen3
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+
+volumes:
+  hf-cache:

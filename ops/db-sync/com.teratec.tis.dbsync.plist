@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.teratec.tis.dbsync</string>
+
+  <!-- 매일 저녁 17:10 실행. 그 시각에 맥이 잠들어 있었으면 깨어날 때 1회 보충 실행됨
+       (전원이 완전히 꺼져 있었으면 그날은 건너뜀). -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>17</integer>
+    <key>Minute</key>
+    <integer>10</integer>
+  </dict>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/USERNAME/source/InventorySystemV2/ops/db-sync/sync-prod-to-local.sh</string>
+  </array>
+
+  <key>RunAtLoad</key>
+  <false/>
+
+  <!-- launchd 로그(런처 자체 stdout/stderr). 상세 동기화 로그는 BACKUP_DIR/sync.log -->
+  <key>StandardOutPath</key>
+  <string>/Users/USERNAME/tis-db-backups/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/USERNAME/tis-db-backups/launchd.err.log</string>
+</dict>
+</plist>

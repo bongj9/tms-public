@@ -1,0 +1,173 @@
+name: 서버 자동 배포
+
+on:
+  push:
+    branches:
+      - main
+
+# 배포가 겹치면 두 배포가 같은 색을 고를 수 있다. 앞 배포가 끝날 때까지 다음 배포를 기다리게 한다
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    # 코드 fetch 에 쓰는 GITHUB_TOKEN 에 레포 읽기 권한 보장.
+    permissions:
+      contents: read
+
+    steps:
+      - name: 환경·소유권 진단
+        run: |
+          echo "--- whoami ---"
+          whoami
+          id
+          echo "--- /opt/TIS 소유자 ---"
+          ls -la /opt/TIS | head -5
+          echo "--- 다른 사용자 소유 .git 파일 개수 ---"
+          # 만약 0보다 크면 다시 root로 들어가서 chown 필요.
+          find /opt/TIS/.git -not -user "$(whoami)" 2>/dev/null | wc -l || true
+
+      - name: 최신 코드 동기화 (force)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd /opt/TIS
+          # CI 배포에서는 로컬 작업트리를 보존할 이유가 없으므로 git pull 대신
+          # fetch + reset --hard 로 강제 동기화한다. 운영 서버에서 누군가
+          # 수정한 파일이 남아 있어 머지 충돌로 배포가 막히는 사고 방지.
+          #
+          # 인증: 러너 호스트에 저장된 자격증명(만료되는 PAT)에 의존하면 토큰 만료
+          # 시점에 'could not read Password' 로 배포가 막힌다. 그래서 호스트 origin
+          # 설정과 무관하게, 워크플로가 매 실행 자동 발급받는 GITHUB_TOKEN 으로
+          # 명시적 URL fetch 한다. (토큰은 이 fetch 에만 쓰이고 호스트에 안 남음)
+          git fetch "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" main
+          git reset --hard FETCH_HEAD
+          # 추적 안 되는 산출물(예: docker build 부산물)이 다음 빌드 결과에
+          # 끼어들지 않도록 정리. backend/ 와 frontend-web/ 산출물만 정리.
+          git clean -fd backend/ frontend-web/
+
+      # DB 마이그레이션은 Flyway 가 백엔드 부팅 시 자동 적용한다 (V### 파일은
+      # backend/src/main/resources/db/migration/ 에서 classpath 로 로드).
+      # 따라서 별도 migrate.sh 실행 step 은 필요 없다.
+
+      - name: 자체 서명 SSL 인증서 보장 (HTTPS 배포)
+        env:
+          # 사용자가 접속하는 TMS 주소. docker-compose.yml 의 frontend 포트 바인딩 IP 와 같아야 한다.
+          # 인증서 SAN 에 이 IP 가 없으면 브라우저가 "주소와 인증서가 맞지 않음"으로 요청을 막는다
+          # (서버 IP 를 옮긴 뒤 옛 인증서가 그대로 남아 Failed to fetch 가 반복됐다).
+          TMS_IP: 192.0.2.10
+        run: |
+          cd /opt/TIS
+          mkdir -p ssl
+          # 인증서가 있고 SAN 에 TMS_IP 가 들어 있으면 그대로 둔다. 재발급하면 모든 PC 가 경고를 다시 보게 되므로
+          # 필요할 때만 한다. -text 는 openssl 버전과 상관없이 같은 줄을 낸다(-ext 가 없는 버전에서
+          # 조용히 실패해 배포마다 재발급되는 일을 피한다). grep -w 는 .24 와 .240 을 구분한다.
+          if [ -f ssl/cert.pem ] && [ -f ssl/key.pem ] \
+             && openssl x509 -in ssl/cert.pem -noout -text 2>/dev/null | grep -qwF "IP Address:${TMS_IP}"; then
+            echo "[ssl] 기존 인증서에 ${TMS_IP} 포함 — 그대로 유지"
+            exit 0
+          fi
+
+          if [ -f ssl/cert.pem ]; then
+            echo "[ssl] 기존 인증서 SAN 에 ${TMS_IP} 없음 — 재발급"
+            openssl x509 -in ssl/cert.pem -noout -ext subjectAltName 2>/dev/null || true
+            stamp=$(date +%Y%m%d-%H%M%S)
+            cp -p ssl/cert.pem "ssl/cert.pem.bak-${stamp}"
+            [ -f ssl/key.pem ] && cp -p ssl/key.pem "ssl/key.pem.bak-${stamp}"
+          fi
+
+          SAN="IP:127.0.0.1,IP:${TMS_IP}"
+          if [ -n "$SSL_EXTRA_IP" ]; then
+            SAN="$SAN,IP:$SSL_EXTRA_IP"
+          fi
+          echo "[ssl] 자체 서명 인증서 생성 (SAN=$SAN, 유효기간 10년)"
+
+          # 임시 파일에 만든 뒤 바꿔치기한다. 발급이 중간에 실패해도 쓰던 인증서가 깨지지 않는다.
+          openssl req -x509 -nodes -days 3650 \
+            -newkey rsa:2048 \
+            -keyout ssl/key.pem.new \
+            -out ssl/cert.pem.new \
+            -subj "/CN=Teratec ERP" \
+            -addext "subjectAltName=$SAN,DNS:localhost" \
+            -addext "extendedKeyUsage=serverAuth"
+
+          chmod 600 ssl/key.pem.new
+          chmod 644 ssl/cert.pem.new
+          # 키와 인증서가 짝이 맞는지 확인한 뒤에만 바꾼다.
+          if [ "$(openssl x509 -in ssl/cert.pem.new -noout -pubkey | openssl md5)" != "$(openssl pkey -in ssl/key.pem.new -pubout | openssl md5)" ]; then
+            echo "[ssl] 새 인증서와 키가 짝이 맞지 않는다. 쓰던 인증서를 그대로 둔다" >&2
+            rm -f ssl/key.pem.new ssl/cert.pem.new
+            exit 1
+          fi
+          mv -f ssl/key.pem.new ssl/key.pem
+          mv -f ssl/cert.pem.new ssl/cert.pem
+          # nginx 는 뒤의 블루그린 배포 단계가 reload 하면서 새 인증서를 읽는다.
+          echo "[ssl] 발급 완료: $(openssl x509 -in ssl/cert.pem -noout -subject -dates)"
+
+      - name: Docker 베이스 이미지 사전 pull
+        run: |
+          retry() {
+            local max_attempts="$1"
+            local delay_seconds="$2"
+            shift 2
+
+            local attempt=1
+            until "$@"; do
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "명령 실패: $*"
+                return 1
+              fi
+
+              echo "시도 ${attempt}/${max_attempts} 실패, ${delay_seconds}초 후 재시도: $*"
+              attempt=$((attempt + 1))
+              sleep "$delay_seconds"
+            done
+          }
+
+          retry 3 15 docker pull eclipse-temurin:21-jdk-alpine
+          retry 3 15 docker pull eclipse-temurin:21-jre-alpine
+          retry 3 15 docker pull node:22-alpine
+
+      # 블루그린: 쉬는 색으로 새 백엔드를 띄워 준비되면 nginx 를 넘기고 옛 색을 끈다 (사용자 요청이 끊기지 않음).
+      # 새 색이 준비되지 않으면 옛 색이 그대로 일하고 이 스텝만 실패한다. 자세한 순서는 스크립트 머리말.
+      - name: 블루그린 배포
+        run: |
+          cd /opt/TIS
+          ops/deploy-bluegreen.sh
+
+      - name: 컨테이너·앱 로그 확인 (실패 시)
+        if: failure()
+        run: |
+          # journalctl은 systemd-journal 그룹 권한이 없으면 못 보므로
+          # docker 명령으로 컨테이너 로그를 직접 노출.
+          echo "--- compose ps ---"
+          cd /opt/TIS
+          docker compose ps || true
+          echo "--- 지금 색 ---"
+          cat ops/bluegreen/upstream.conf || true
+          for c in inventory-backend-blue inventory-backend-green; do
+            echo "--- $c 로그 (최근 200줄) ---"
+            docker logs --tail 200 "$c" 2>&1 || true
+          done
+          echo "--- db 로그 (최근 100줄) ---"
+          docker logs --tail 100 inventory-db 2>&1 || true
+          echo "--- frontend 로그 (최근 100줄) ---"
+          docker logs --tail 100 inventory-frontend 2>&1 || true
+
+      - name: 실행 중인 컨테이너 확인
+        run: |
+          docker ps
+
+      # 배포마다 옛 이미지·빌드 캐시가 남아 디스크가 찬다(2026-11 기준 44GB 중 81%).
+      # 배포가 성공한 뒤에만 치운다. 정리가 실패해도 배포는 성공으로 둔다.
+      # - image prune: 이름표가 떼인 옛 이미지만 지운다. 쓰는 이미지·다른 스택 이미지는 그대로.
+      # - builder prune: 7일 동안 한 번도 안 쓴 빌드 캐시만 지운다. 최근 캐시는 남아 빌드 속도는 그대로.
+      # 볼륨은 건드리지 않는다(DB·다른 스택 데이터).
+      - name: 옛 이미지·빌드 캐시 정리
+        run: |
+          docker image prune -f || true
+          docker builder prune -f --filter until=168h || true
+          docker system df
+          df -h /

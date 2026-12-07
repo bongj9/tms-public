@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1160" viewBox="0 -40 1640 1160" role="img" aria-label="기준 정보, 생산실, 납품, BMT, 기술지원, TeraEnt 구역을 거치는 TMS 업무 흐름도">
+<style>
+/* 화이트보드 한 장: 위 줄 = 서버 한 대의 일생(기준정보 → 생산 → 납품), 아래 줄 = 납품 뒤 지원(Teratec · TeraEnt). 시스템이 자동으로 하는 칸만 파란색 */
+svg {
+  --bg: #f4f6f8; --paper: #ffffff; --ink: #1c2127; --muted: #5b6470; --grid: #d3d9df;
+  --auto: #2457c5; --auto-soft: #e7eefc;
+  --bad: #c2412d; --bad-soft: #fbebe7;
+  --good: #217a4b; --good-soft: #e4f3ea;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+.lane { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 8 6; }
+.ln { font: 700 14px var(--sans); fill: var(--ink); }
+.box rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1.7; }
+.box.h rect { fill: var(--auto-soft); stroke: var(--auto); }
+.box.b rect { fill: var(--bad-soft); stroke: var(--bad); }
+.box.g rect { fill: var(--good-soft); stroke: var(--good); }
+.t { font: 600 13.5px var(--sans); fill: var(--ink); text-anchor: middle; }
+.s { font: 400 11.5px var(--sans); fill: var(--muted); text-anchor: middle; }
+.m { font-family: var(--mono); font-size: 11px; }
+.note { font: 400 11.5px var(--sans); fill: var(--muted); }
+.e { fill: none; stroke: var(--ink); stroke-width: 1.6; marker-end: url(#a); }
+.e.f { stroke: var(--bad); marker-end: url(#af); }
+.e.ok { stroke: var(--good); marker-end: url(#ag); }
+.e.dot { stroke: var(--muted); stroke-dasharray: 3 4; marker-end: url(#am); }
+.el { font: 500 11.5px var(--sans); fill: var(--muted); }
+.el.f { fill: var(--bad); }
+.el.ok { fill: var(--good); }
+.mk { fill: var(--ink); }
+.mk.f { fill: var(--bad); }
+.mk.ok { fill: var(--good); }
+.mk.mu { fill: var(--muted); }
+@media (prefers-color-scheme: dark) { svg {
+  --bg: #121519; --paper: #1a1e24; --ink: #e4e8ee; --muted: #9aa4b1; --grid: #2a3038;
+  --auto: #86a9ff; --auto-soft: #1e2944; --bad: #ff8a73; --bad-soft: #3a201b;
+  --good: #6fd39b; --good-soft: #17322a; color-scheme: dark } }
+</style>
+<rect x="0.0" y="-40.0" width="1640.0" height="1160.0" style="fill:var(--paper)"/>
+
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk f" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk ok" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk mu" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <!-- ===== 위 줄: 서버 한 대의 일생 ===== -->
+    <text class="ln" x="20" y="-12">기준 정보</text>
+    <rect class="lane" x="20" y="0" width="210" height="480" rx="4"/>
+    <text class="ln" x="255" y="-12">생산실 · 서버 등록</text>
+    <rect class="lane" x="255" y="0" width="545" height="480" rx="4"/>
+    <text class="ln" x="825" y="-12">기술지원팀 · 납품</text>
+    <rect class="lane" x="825" y="0" width="795" height="480" rx="4"/>
+
+    <!-- 기준 정보 -->
+    <g class="box"><rect x="40" y="50" width="170" height="44" rx="3"/><text class="t" x="125" y="77">고객사 · 사이트</text></g>
+    <g class="box"><rect x="40" y="110" width="170" height="44" rx="3"/><text class="t" x="125" y="137">부품 · 부품 분류</text></g>
+    <g class="box"><rect x="40" y="170" width="170" height="60" rx="3"/>
+      <text class="t" x="125" y="195">표준 구성 템플릿</text>
+      <text class="s" x="125" y="216">고정 BOM (예: MODEL-1000)</text></g>
+    <g class="box"><rect x="40" y="250" width="170" height="44" rx="3"/><text class="t" x="125" y="277">사용자 · 역할 · 직급</text></g>
+    <text class="note" x="40" y="330">등록 화면이 여기서</text>
+    <text class="note" x="40" y="347">골라 쓰는 목록들</text>
+
+    <!-- 생산실 -->
+    <g class="box"><rect x="420" y="50" width="220" height="50" rx="3"/><text class="t" x="530" y="80">설치의뢰서 · 주문 정보</text></g>
+    <g class="box h"><rect x="275" y="140" width="160" height="60" rx="3"/>
+      <text class="t" x="355" y="165">PDF 자동 읽기</text>
+      <text class="s" x="355" y="186">OCR + 사내 AI 추출</text></g>
+    <g class="box h"><rect x="450" y="140" width="160" height="60" rx="3"/>
+      <text class="t" x="530" y="165">시스템 TXT 업로드</text>
+      <text class="s" x="530" y="186">부품까지 자동 등록</text></g>
+    <g class="box"><rect x="625" y="140" width="160" height="60" rx="3"/>
+      <text class="t" x="705" y="165">수기 입력</text>
+      <text class="s" x="705" y="186">템플릿 불러오기</text></g>
+    <g class="box"><rect x="420" y="240" width="220" height="66" rx="3"/>
+      <text class="t" x="530" y="267">서버 등록 → QC대기</text>
+      <text class="s m" x="530" y="289">제품코드 자동 채번 YYYYMMDD-N</text></g>
+    <g class="box b"><rect x="668" y="246" width="120" height="54" rx="3"/>
+      <text class="t" x="728" y="269">불량 · 취소</text>
+      <text class="s" x="728" y="288">삭제 = 취소 처리</text></g>
+    <g class="box h"><rect x="420" y="330" width="220" height="56" rx="3"/>
+      <text class="t" x="530" y="353">조립 · QC 스크립트</text>
+      <text class="s" x="530" y="373">부품 시리얼 자동 수집 → QC완료</text></g>
+
+    <path class="e dot" d="M232,273 H418"/><text class="el" x="325" y="265" text-anchor="middle">골라 씀</text>
+    <path class="e" d="M470,100 L362,138"/>
+    <path class="e" d="M530,100 V138"/>
+    <path class="e" d="M590,100 L698,138"/>
+    <path class="e" d="M355,200 L478,238"/>
+    <path class="e" d="M530,200 V238"/>
+    <path class="e" d="M705,200 L582,238"/>
+    <path class="e f" d="M640,273 H666"/>
+    <path class="e" d="M530,306 V328"/>
+
+    <!-- 납품 -->
+    <g class="box"><rect x="850" y="330" width="200" height="56" rx="3"/>
+      <text class="t" x="950" y="353">납품대기</text>
+      <text class="s" x="950" y="373">담당자 지정을 기다림</text></g>
+    <g class="box"><rect x="970" y="180" width="220" height="86" rx="3"/>
+      <text class="t" x="1080" y="204">담당자 배정</text>
+      <text class="s" x="1080" y="225">부장 이상이 직접 지정</text>
+      <text class="s" x="1080" y="242">또는 TimeTree 일정으로 자동</text>
+      <text class="s m" x="1080" y="258">"이름 - 고객사 - 납품"</text></g>
+    <g class="box h"><rect x="1110" y="330" width="200" height="56" rx="3"/>
+      <text class="t" x="1210" y="353">납품중</text>
+      <text class="s" x="1210" y="373">담당자에게 알림 발송</text></g>
+    <g class="box h"><rect x="1370" y="200" width="220" height="66" rx="3"/>
+      <text class="t" x="1480" y="227">예정일 지나면 자동 완료</text>
+      <text class="s" x="1480" y="248">지정 고객사 4곳 · 매일 00:10</text></g>
+    <g class="box g"><rect x="1370" y="330" width="220" height="56" rx="3"/>
+      <text class="t" x="1480" y="353">납품완료</text>
+      <text class="s" x="1480" y="373">지정된 담당자 본인이 체크</text></g>
+
+    <path class="e" d="M640,350 H848"/><text class="el" x="745" y="342" text-anchor="middle">QC완료 → 자동 넘김</text>
+    <path class="e" d="M640,376 C780,440 1150,450 1210,388"/><text class="el" x="930" y="452" text-anchor="middle">담당자가 미리 정해져 있으면 곧바로 납품중</text>
+    <path class="e" d="M1050,358 H1108"/>
+    <path class="e" d="M1080,266 V352"/>
+    <path class="e" d="M1310,358 H1368"/>
+    <path class="e ok" d="M1480,266 V328"/><text class="el ok" x="1490" y="302">자동</text>
+
+    <!-- ===== 가운데 줄: BMT(대여 장비) ===== -->
+    <text class="ln" x="20" y="508">BMT · 대여 장비</text>
+    <rect class="lane" x="20" y="520" width="1600" height="170" rx="4"/>
+
+    <g class="box"><rect x="40" y="560" width="190" height="70" rx="3"/>
+      <text class="t" x="135" y="587">납품 유형 선택</text>
+      <text class="s" x="135" y="608">등록할 때 판매 / BMT</text></g>
+    <g class="box h"><rect x="260" y="560" width="200" height="70" rx="3"/>
+      <text class="t" x="360" y="587">BMT 는 미회수로 시작</text>
+      <text class="s" x="360" y="608">납품은 판매와 같은 단계로</text></g>
+    <g class="box"><rect x="760" y="560" width="220" height="70" rx="3"/>
+      <text class="t" x="870" y="587">대여 장비 회수 화면</text>
+      <text class="s" x="870" y="608">미회수 묶음 · 고객사 · SN 범위</text></g>
+    <g class="box"><rect x="1030" y="570" width="160" height="50" rx="3"/><text class="t" x="1110" y="600">고객이 어떻게?</text></g>
+    <g class="box"><rect x="1240" y="535" width="170" height="56" rx="3"/>
+      <text class="t" x="1325" y="558">회수일 입력</text>
+      <text class="s" x="1325" y="578">묶음 단위로 한 번에</text></g>
+    <g class="box g"><rect x="1450" y="535" width="150" height="56" rx="3"/>
+      <text class="t" x="1525" y="558">회수완료</text>
+      <text class="s" x="1525" y="578">미회수 목록에서 빠짐</text></g>
+    <g class="box g"><rect x="1240" y="615" width="170" height="56" rx="3"/>
+      <text class="t" x="1325" y="638">판매로 전환</text>
+      <text class="s" x="1325" y="658">BMT 기록 지움</text></g>
+
+    <path class="e dot" d="M420,372 C300,372 135,440 135,558"/><text class="el" x="240" y="420">등록 정보</text>
+    <path class="e" d="M230,595 H258"/>
+    <path class="e" d="M460,595 H758"/><text class="el" x="700" y="587" text-anchor="middle">납품 후</text>
+    <path class="e" d="M980,595 H1028"/>
+    <path class="e" d="M1190,585 C1215,585 1215,563 1238,563"/><text class="el" x="1200" y="560">반납</text>
+    <path class="e" d="M1190,605 C1215,605 1215,643 1238,643"/><text class="el" x="1200" y="652">구매</text>
+    <path class="e ok" d="M1410,563 H1448"/>
+
+    <!-- 같은 제품끼리 연결 -->
+    <path class="e dot" d="M640,768 V710 H530 V390"/>
+    <text class="el" x="652" y="716">제품 S/N 으로 연결</text>
+    <text class="el" x="652" y="732">납품 화면에서 그 서버의 지원 이력이 보임</text>
+
+    <g transform="translate(0,200)">
+    <!-- ===== 아래 줄: 납품 뒤 지원 ===== -->
+    <text class="ln" x="20" y="528">기술지원 · 이슈 (Teratec)</text>
+    <rect class="lane" x="20" y="540" width="1160" height="360" rx="4"/>
+    <text class="ln" x="1205" y="528">TeraEnt · 고객 보유 서버</text>
+    <rect class="lane" x="1205" y="540" width="415" height="360" rx="4"/>
+
+    <g class="box"><rect x="40" y="590" width="200" height="56" rx="3"/>
+      <text class="t" x="140" y="613">고객 요청</text>
+      <text class="s" x="140" y="633">전화 · 메일 · 현장</text></g>
+    <g class="box h"><rect x="40" y="700" width="200" height="66" rx="3"/>
+      <text class="t" x="140" y="727">TimeTree 미처리 일정</text>
+      <text class="s" x="140" y="748">내 업무 화면에 모아 보여줌</text></g>
+    <g class="box"><rect x="290" y="640" width="180" height="56" rx="3"/><text class="t" x="380" y="673">어떤 일인가?</text></g>
+
+    <g class="box"><rect x="530" y="570" width="220" height="80" rx="3"/>
+      <text class="t" x="640" y="595">기술지원 접수</text>
+      <text class="s" x="640" y="617">현장지원 · 입고지원 · 일반대응</text>
+      <text class="s" x="640" y="636">제품 S/N 여러 대 연결</text></g>
+    <g class="box"><rect x="530" y="700" width="220" height="66" rx="3"/>
+      <text class="t" x="640" y="727">이슈 등록</text>
+      <text class="s" x="640" y="748">HW · SW · BIOS · 네트워크 · 기타</text></g>
+    <g class="box g"><rect x="530" y="810" width="220" height="44" rx="3"/><text class="t" x="640" y="837">처리 완료로 표시</text></g>
+
+    <g class="box h"><rect x="790" y="570" width="190" height="80" rx="3"/>
+      <text class="t" x="885" y="595">케이스 #N</text>
+      <text class="s" x="885" y="617">새로 발행하거나</text>
+      <text class="s" x="885" y="636">진행 중 케이스에 이어 붙임</text></g>
+    <g class="box h"><rect x="1010" y="570" width="150" height="80" rx="3"/>
+      <text class="t" x="1085" y="595">담당자 알림</text>
+      <text class="s" x="1085" y="617">주 · 추가 담당자</text>
+      <text class="s" x="1085" y="636">상급자에게도</text></g>
+    <g class="box"><rect x="1010" y="700" width="150" height="66" rx="3"/>
+      <text class="t" x="1085" y="727">처리 · 작업 보고</text>
+      <text class="s" x="1085" y="748">접수 → 완료</text></g>
+    <g class="box g"><rect x="1010" y="810" width="150" height="56" rx="3"/>
+      <text class="t" x="1085" y="833">케이스 종결</text>
+      <text class="s" x="1085" y="853">지원 건이 다 끝나면 자동</text></g>
+    <g class="box"><rect x="790" y="700" width="190" height="66" rx="3"/>
+      <text class="t" x="885" y="727">담당자 알림 → 해결</text>
+      <text class="s" x="885" y="748">열림 → 해결됨</text></g>
+
+    <path class="e" d="M240,618 C265,618 268,656 288,660"/>
+    <path class="e" d="M240,733 C265,733 268,684 288,680"/>
+    <path class="e" d="M470,655 C500,655 500,610 528,610"/><text class="el" x="474" y="600">고객 지원</text>
+    <path class="e" d="M470,680 C500,680 500,733 528,733"/><text class="el" x="474" y="760">내부 문제</text>
+    <path class="e" d="M380,696 V832 H528"/><text class="el" x="390" y="822">할 일 없음 (TimeTree 일정)</text>
+    <path class="e" d="M750,610 H788"/>
+    <path class="e" d="M980,610 H1008"/>
+    <path class="e" d="M1085,650 V698"/>
+    <path class="e ok" d="M1085,766 V808"/>
+    <path class="e" d="M750,733 H788"/>
+
+
+    <!-- TeraEnt -->
+    <g class="box"><rect x="1230" y="590" width="170" height="66" rx="3"/>
+      <text class="t" x="1315" y="617">CI 엑셀 업로드</text>
+      <text class="s" x="1315" y="638">고객 대량입력양식</text></g>
+    <g class="box"><rect x="1430" y="590" width="170" height="66" rx="3"/>
+      <text class="t" x="1515" y="617">수기 등록</text>
+      <text class="s" x="1515" y="638">한 대씩 직접 입력</text></g>
+    <g class="box h"><rect x="1290" y="700" width="250" height="66" rx="3"/>
+      <text class="t" x="1415" y="727">고객 보유 서버 저장</text>
+      <text class="s" x="1415" y="748">바뀔 때마다 이력(리비전) 남김</text></g>
+    <g class="box"><rect x="1290" y="810" width="250" height="66" rx="3"/>
+      <text class="t" x="1415" y="837">기술지원 이력 등록</text>
+      <text class="s" x="1415" y="858">케이스 번호 #N 은 Teratec 과 공용</text></g>
+    <path class="e" d="M1315,656 L1380,698"/>
+    <path class="e" d="M1515,656 L1450,698"/>
+    <path class="e" d="M1415,766 V808"/>
+    </g>
+  </svg>

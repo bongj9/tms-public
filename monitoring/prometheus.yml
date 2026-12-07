@@ -1,0 +1,31 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'inventory-monitor'
+
+scrape_configs:
+  # Spring Boot Actuator (백엔드)
+  - job_name: 'inventory-backend'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      # 블루그린: 평소엔 한 색만 떠 있어 다른 색은 down 으로 보인다 (정상)
+      - targets: ['backend-blue:8080', 'backend-green:8080']
+        labels:
+          service: 'backend'
+          env: 'prod'
+
+  # Prometheus 자기 자신 (메타 메트릭)
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Telegraf — Docker Engine API 기반 컨테이너별 CPU/메모리/네트워크 메트릭
+  # (cAdvisor 대체). Grafana 대시보드 1150 / 10566 에서 사용.
+  - job_name: 'telegraf-docker'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['telegraf:9273']
+        labels:
+          service: 'telegraf'
+          env: 'prod'
